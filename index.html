@@ -1,0 +1,344 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Sistema Engine - Final Pro</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.5.25/jspdf.plugin.autotable.min.js"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;600&display=swap');
+        :root { --bg: #f8fafc; --text: #1e293b; --accent: #3b82f6; --danger: #ef4444; --success: #10b981; --border: #e2e8f0; }
+        body { font-family: 'Plus Jakarta Sans', sans-serif; background: var(--bg); color: var(--text); margin: 0; }
+        
+        .login-screen { min-height: 100vh; display: flex; align-items: center; justify-content: center; background: #f1f5f9; }
+        .login-box { background: white; padding: 30px; border-radius: 15px; box-shadow: 0 10px 25px rgba(0,0,0,0.05); width: 100%; max-width: 350px; text-align: center; }
+        .qr-container { margin: 20px auto; padding: 15px; border: 2px dashed var(--accent); border-radius: 15px; background: #fff; }
+        .qr-container img { width: 140px; height: 140px; }
+
+        #main-app { display: none; padding: 20px; max-width: 1200px; margin: 0 auto; }
+        .header { display: flex; justify-content: space-between; align-items: center; background: white; padding: 15px 25px; border-radius: 12px; border: 1px solid var(--border); margin-bottom: 20px; }
+        
+        .stats-bar { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 15px; margin-bottom: 20px; }
+        .stat-card { background: white; padding: 15px; border-radius: 12px; border: 1px solid var(--border); text-align: center; }
+        .stat-card h5 { margin: 0; color: #64748b; font-size: 11px; text-transform: uppercase; }
+        .stat-card p { margin: 5px 0 0; font-size: 18px; font-weight: 600; color: var(--accent); }
+
+        .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 20px; }
+        .card { background: white; padding: 20px; border-radius: 12px; border: 1px solid var(--border); position: relative; }
+        
+        .input-style { width: 100%; padding: 12px; margin: 8px 0; border-radius: 8px; border: 1px solid var(--border); box-sizing: border-box; }
+        .btn { padding: 12px; border-radius: 8px; border: none; cursor: pointer; font-weight: 600; width: 100%; transition: 0.3s; }
+        .btn-dark { background: #1e293b; color: white; }
+        .btn-blue { background: var(--accent); color: white; }
+        .btn-red { background: var(--danger); color: white; }
+
+        .modal { display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.6); z-index: 2000; align-items: center; justify-content: center; }
+        .modal-content { background: white; padding: 25px; border-radius: 15px; width: 90%; max-width: 500px; }
+        
+        .log-entry { font-size: 12px; padding: 12px; border-bottom: 1px solid #eee; }
+        .tag { padding: 2px 6px; border-radius: 4px; font-weight: bold; font-size: 9px; text-transform: uppercase; margin-right: 5px; }
+        .tag-civil { background: #dcfce7; color: #166534; }
+        .tag-empresa { background: #dbeafe; color: #1e40af; }
+
+        .cart-btn { position: fixed; bottom: 20px; right: 20px; width: 60px; height: 60px; border-radius: 50%; background: var(--accent); color: white; display: flex; align-items: center; justify-content: center; cursor: pointer; z-index: 1000; box-shadow: 0 4px 15px rgba(0,0,0,0.2); }
+        #cart-count { position: absolute; top: 0; right: 0; background: var(--danger); color: white; border-radius: 50%; padding: 4px 8px; font-size: 10px; }
+    </style>
+</head>
+<body>
+
+    <div id="login-screen" class="login-screen">
+        <div class="login-box">
+            <h1>Sistema Engine</h1>
+            <p style="font-size:12px; color:#64748b; margin-bottom:20px;">Gestión de Inventario Profesal</p>
+            <select id="role" class="input-style">
+                <option value="admin">Administrador</option>
+                <option value="cajera">Cajera</option>
+            </select>
+            <input type="password" id="pass" class="input-style" placeholder="Introduce la clave">
+            <button class="btn btn-dark" onclick="login()">ENTRAR</button>
+            <a href="mailto:alexismango511@gmail.com" style="display:block; margin-top:15px; font-size:12px; color:var(--danger); text-decoration:none;">¿Olvidó la contraseña?</a>
+            <div class="qr-container">
+                <p style="font-size:10px; font-weight:bold; color:var(--accent);">ACCESO MÓVIL</p>
+                <img src="https://api.qrserver.com/v1/create-qr-code/?size=150x150&data=https://alexismango511-ctrl.github.io/definitivo-proyec/" alt="QR">
+            </div>
+        </div>
+    </div>
+
+    <div id="main-app">
+        <div class="header">
+            <h2>Sistema Engine</h2>
+            <div style="display:flex; gap:10px; align-items: center;">
+                <select id="moneda-global" class="input-style" style="width: auto; margin:0;" onchange="render()">
+                    <option value="$">USD ($)</option>
+                    <option value="Bs">VES (Bs)</option>
+                </select>
+                <button class="btn btn-blue" style="width:auto" onclick="abrirVentaMayor()">VENTA AL MAYOR</button>
+                <button id="btn-pdf" class="btn btn-dark" style="width:auto" onclick="generarReportePDF()">EXPORTAR PDF</button>
+                <button class="btn btn-red" style="width:auto" onclick="location.reload()">SALIR</button>
+            </div>
+        </div>
+
+        <div class="stats-bar">
+            <div class="stat-card"><h5>Caja Total</h5><p id="stat-caja">---</p></div>
+            <div class="stat-card"><h5>Valor Inventario</h5><p id="stat-almacen">---</p></div>
+        </div>
+
+        <div id="admin-panel" style="display:none; background:white; padding:20px; border-radius:12px; margin-bottom:20px; border: 1px solid var(--border)">
+            <h4>Nuevo Producto / Stock</h4>
+            <div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap:10px">
+                <input type="text" id="p-name" class="input-style" placeholder="Producto">
+                <input type="number" id="p-stock" class="input-style" placeholder="Stock Unid">
+                <input type="number" id="p-bulto" class="input-style" placeholder="Unid/Bulto">
+                <input type="number" id="p-paleta" class="input-style" placeholder="Bulto/Paleta" value="40">
+                <input type="text" id="p-price" class="input-style" placeholder="Precio Unid ($)">
+                <button class="btn btn-dark" onclick="agregarProducto()">GUARDAR</button>
+            </div>
+        </div>
+
+        <input type="text" id="search" class="input-style" placeholder="Filtrar productos..." onkeyup="render()">
+        <div id="grid" class="grid"></div>
+
+        <div id="historial-container" style="background:white; padding:20px; border-radius:12px; margin-top:30px; border: 1px solid var(--border)">
+            <h4>Historial de Operaciones</h4>
+            <div id="log-general"></div>
+        </div>
+    </div>
+
+    <div class="cart-btn" onclick="abrirCarrito()">
+        <i class="fas fa-shopping-cart"></i>
+        <span id="cart-count">0</span>
+    </div>
+
+    <div id="modal-cart" class="modal">
+        <div class="modal-content">
+            <h3>Mi Carrito</h3>
+            <div id="cart-items" style="max-height: 300px; overflow-y: auto;"></div>
+            <hr><h4 id="cart-total" style="text-align:right">Total: $0.00</h4>
+            <button class="btn btn-blue" onclick="finalizarVentaCarrito()">CONFIRMAR VENTA</button>
+            <button class="btn btn-red" onclick="cerrarModales()" style="margin-top:10px">CANCELAR</button>
+        </div>
+    </div>
+
+    <div id="modal-mayor" class="modal">
+        <div class="modal-content">
+            <h3>Venta Corporativa</h3>
+            <input type="text" id="m-empresa" class="input-style" placeholder="Empresa">
+            <select id="m-prod" class="input-style" onchange="actualizarInfoMayor()"></select>
+            <div id="info-conversion" style="font-size:11px; color:gray;"></div>
+            <div style="display:flex; gap:10px">
+                <select id="m-tipo" class="input-style"><option value="Bulto">Bultos</option><option value="Paleta">Paletas</option></select>
+                <input type="number" id="m-cant" class="input-style" placeholder="Cantidad">
+            </div>
+            <input type="text" id="m-precio" class="input-style" placeholder="Precio Total Acordado ($)">
+            <button class="btn btn-blue" onclick="confirmarVentaMayor()">PROCESAR</button>
+            <button class="btn btn-red" onclick="cerrarModales()" style="margin-top:10px">SALIR</button>
+        </div>
+    </div>
+
+    <script>
+        const { jsPDF } = window.jspdf;
+        // Cambié el nombre de la DB para asegurar que carge limpio
+        let db = JSON.parse(localStorage.getItem('engine_final_fix')) || { prods: [], logs: [], totalCaja: 0 };
+        let carrito = [];
+        let userRole = "";
+
+        function login() {
+            const p = document.getElementById('pass').value;
+            const r = document.getElementById('role').value;
+            // Claves: Admin 33418860 | Cajera 5555
+            if (p === "33418860" || (r === "cajera" && p === "5555")) {
+                userRole = r;
+                document.getElementById('login-screen').style.display = 'none';
+                document.getElementById('main-app').style.display = 'block';
+                
+                if (r === 'cajera') {
+                    document.getElementById('admin-panel').style.display = 'none';
+                    document.getElementById('historial-container').style.display = 'none';
+                    document.getElementById('btn-pdf').style.display = 'none';
+                } else {
+                    document.getElementById('admin-panel').style.display = 'block';
+                    document.getElementById('historial-container').style.display = 'block';
+                }
+                render();
+            } else {
+                alert("Clave incorrecta. Revisa el código.");
+            }
+        }
+
+        function agregarProducto() {
+            const n = document.getElementById('p-name').value;
+            const s = parseFloat(document.getElementById('p-stock').value) || 0;
+            const b = parseInt(document.getElementById('p-bulto').value) || 1;
+            const pal = parseInt(document.getElementById('p-paleta').value) || 40;
+            const p = parseFloat(document.getElementById('p-price').value.replace(',', '.')) || 0;
+            if (n && p > 0) {
+                db.prods.push({ id: Math.floor(1000 + Math.random()*9000), n, s, b, pal, p });
+                save();
+                ['p-name','p-stock','p-bulto','p-price'].forEach(id => document.getElementById(id).value = "");
+            }
+        }
+
+        function eliminarProducto(id) {
+            if (userRole === 'admin' && confirm("¿Eliminar producto?")) {
+                db.prods = db.prods.filter(x => x.id !== id);
+                save();
+            }
+        }
+
+        function agregarAlCarrito(id) {
+            const p = db.prods.find(x => x.id === id);
+            if (p && p.s > 0) {
+                p.s--;
+                carrito.push({ ...p, cartId: Date.now() + Math.random() });
+                save();
+                actualizarCarritoUI();
+            } else alert("Sin existencia");
+        }
+
+        function quitarDelCarrito(cartId) {
+            const itemIndex = carrito.findIndex(x => x.cartId === cartId);
+            if (itemIndex !== -1) {
+                const item = carrito[itemIndex];
+                const original = db.prods.find(x => x.id === item.id);
+                if(original) original.s++;
+                carrito.splice(itemIndex, 1);
+                save();
+                actualizarCarritoUI();
+            }
+        }
+
+        function finalizarVentaCarrito() {
+            if (carrito.length === 0) return;
+            const total = carrito.reduce((s, i) => s + i.p, 0);
+            const mon = document.getElementById('moneda-global').value;
+            const nombres = carrito.map(i => i.n).join(", ");
+            const h = new Date();
+            db.totalCaja += total;
+            db.logs.unshift({
+                tipo: 'CIVIL', cliente: 'Detal', fecha: h.toLocaleDateString(),
+                hora: h.toLocaleTimeString(), prod: nombres,
+                cantidad: `${carrito.length} unidades`, monto: total, moneda: mon
+            });
+            carrito = [];
+            save();
+            cerrarModales();
+            alert("¡Venta Exitosa!");
+        }
+
+        function abrirVentaMayor() {
+            const sel = document.getElementById('m-prod');
+            sel.innerHTML = db.prods.map(p => `<option value="${p.id}">${p.n}</option>`).join('');
+            actualizarInfoMayor();
+            document.getElementById('modal-mayor').style.display = 'flex';
+        }
+
+        function actualizarInfoMayor() {
+            const id = parseInt(document.getElementById('m-prod').value);
+            const p = db.prods.find(x => x.id === id);
+            if(p) document.getElementById('info-conversion').innerText = `Info: 1 Paleta = ${p.pal} Bultos | 1 Bulto = ${p.b} Unid.`;
+        }
+
+        function confirmarVentaMayor() {
+            const id = parseInt(document.getElementById('m-prod').value);
+            const emp = document.getElementById('m-empresa').value || "Cliente";
+            const tipo = document.getElementById('m-tipo').value;
+            const cant = parseInt(document.getElementById('m-cant').value) || 0;
+            const pTotal = parseFloat(document.getElementById('m-precio').value) || 0;
+            const mon = document.getElementById('moneda-global').value;
+            const p = db.prods.find(x => x.id === id);
+            
+            let totalUnid = (tipo === 'Paleta') ? (cant * p.pal * p.b) : (cant * p.b);
+
+            if (p && p.s >= totalUnid) {
+                p.s -= totalUnid;
+                db.totalCaja += pTotal;
+                const h = new Date();
+                db.logs.unshift({
+                    tipo: 'EMPRESA', cliente: emp, fecha: h.toLocaleDateString(),
+                    hora: h.toLocaleTimeString(), prod: p.n,
+                    cantidad: `${cant} ${tipo}(s)`, monto: pTotal, moneda: mon
+                });
+                save();
+                cerrarModales();
+                alert("Venta al Mayor registrada");
+            } else alert("Stock insuficiente");
+        }
+
+        function render() {
+            const grid = document.getElementById('grid');
+            const search = document.getElementById('search').value.toLowerCase();
+            const mon = document.getElementById('moneda-global').value;
+            grid.innerHTML = "";
+            let valorAlmacen = 0;
+
+            db.prods.forEach(p => {
+                valorAlmacen += (p.s * p.p);
+                if (p.n.toLowerCase().includes(search)) {
+                    grid.innerHTML += `<div class="card">
+                        <small>ID: ${p.id}</small>
+                        <h3>${p.n}</h3>
+                        <p style="color:var(--success); font-weight:bold; font-size:18px">${mon} ${p.p.toFixed(2)}</p>
+                        <p style="font-size:11px">Stock: ${p.s} Unid.<br>Bultos: ${Math.floor(p.s/p.b)} | Paletas: ${Math.floor(p.s/(p.b*p.pal))}</p>
+                        <button class="btn btn-blue" onclick="agregarAlCarrito(${p.id})">VENDER</button>
+                        ${userRole === 'admin' ? `<button class="btn btn-red" style="margin-top:5px; font-size:10px" onclick="eliminarProducto(${p.id})">ELIMINAR</button>` : ''}
+                    </div>`;
+                }
+            });
+
+            if (userRole === 'admin') {
+                document.getElementById('stat-caja').innerText = `${mon} ${db.totalCaja.toFixed(2)}`;
+                document.getElementById('stat-almacen').innerText = `${mon} ${valorAlmacen.toFixed(2)}`;
+            } else {
+                document.getElementById('stat-caja').innerText = "PROTEGIDO";
+                document.getElementById('stat-almacen').innerText = "PROTEGIDO";
+            }
+
+            document.getElementById('log-general').innerHTML = db.logs.map(l => `
+                <div class="log-entry">
+                    <span class="tag ${l.tipo === 'CIVIL' ? 'tag-civil' : 'tag-empresa'}">${l.tipo}</span>
+                    <b>${l.cliente}</b> | ${l.fecha} | <b>${l.moneda} ${l.monto.toFixed(2)}</b><br>
+                    ${l.prod} (${l.cantidad})
+                </div>
+            `).join('');
+            document.getElementById('cart-count').innerText = carrito.length;
+        }
+
+        function actualizarCarritoUI() {
+            const list = document.getElementById('cart-items');
+            const mon = document.getElementById('moneda-global').value;
+            let total = 0;
+            list.innerHTML = carrito.map(i => {
+                total += i.p;
+                return `<div style="display:flex; justify-content:space-between; align-items:center; padding:10px; border-bottom:1px solid #eee">
+                    <span>${i.n} - ${mon}${i.p.toFixed(2)}</span>
+                    <button onclick="quitarDelCarrito(${i.cartId})" style="background:var(--danger); color:white; border:none; width:25px; height:25px; border-radius:50%; cursor:pointer">×</button>
+                </div>`;
+            }).join('');
+            document.getElementById('cart-total').innerText = `Total: ${mon} ${total.toFixed(2)}`;
+            document.getElementById('cart-count').innerText = carrito.length;
+        }
+
+        function abrirCarrito() { actualizarCarritoUI(); document.getElementById('modal-cart').style.display = 'flex'; }
+        function save() { localStorage.setItem('engine_final_fix', JSON.stringify(db)); render(); }
+        function cerrarModales() { document.querySelectorAll('.modal').forEach(m => m.style.display = 'none'); }
+
+        function generarReportePDF() {
+            const doc = new jsPDF();
+            const mon = document.getElementById('moneda-global').value;
+            doc.setFillColor(30, 41, 59);
+            doc.rect(0, 0, 210, 40, 'F');
+            doc.setTextColor(255, 255, 255);
+            doc.text("ENGINE - REPORTE GERENCIAL", 20, 25);
+            doc.setFontSize(14); doc.setTextColor(30); doc.text("INVENTARIO ACTUAL", 14, 50);
+            const pData = db.prods.map(p => [p.id, p.n, p.s, Math.floor(p.s/p.b), `${mon} ${p.p.toFixed(2)}`]);
+            doc.autoTable({ startY: 55, head: [['ID', 'Producto', 'Unid', 'Bultos', 'Precio']], body: pData });
+            doc.text("HISTORIAL DE VENTAS", 14, doc.previousAutoTable.finalY + 15);
+            const lData = db.logs.map(l => [l.fecha, l.cliente, l.prod, l.cantidad, `${l.moneda} ${l.monto.toFixed(2)}`]);
+            doc.autoTable({ startY: doc.previousAutoTable.finalY + 20, head: [['Fecha', 'Cliente', 'Items', 'Cant', 'Total']], body: lData });
+            doc.save("Reporte_Engine.pdf");
+        }
+    </script>
+</body>
+</html>
